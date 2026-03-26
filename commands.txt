@@ -1,0 +1,47 @@
+======= PART 1 =======
+
+//Getting all users
+curl http://localhost:8088/users
+
+//Posting(create) a new user
+curl -X POST http://localhost:8088/users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Prime"}'
+
+//Get the user's list again
+curl http://localhost:8088/users
+
+
+======= PART 2 =======
+- Get users:
+curl http://localhost:8088/users
+
+- Create a new User:
+curl -X POST http://localhost:8088/users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"NewName"}'
+
+- Get the users again:
+curl http://localhost:8088/users
+
+- Filter by query:
+curl "http://localhost:8088/users?name=Prime"
+
+- Duplicate name:
+curl -i -X POST http://localhost:8088/users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Prime"}'
+
+
+======= PART 3 =======
+curl http://localhost:8088/healthz
+
+curl http://localhost:8088/users
+
+curl -X POST http://localhost:8088/users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Neo"}'
+
+curl "http://localhost:8088/users?name=Neo"
+
+curl http://localhost:8088/quote

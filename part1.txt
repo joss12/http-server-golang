@@ -1,0 +1,110 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+)
+
+type User struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}
+
+type CreateUserRequest struct {
+	Name string `json:"name"`
+}
+
+var (
+	users = []User{
+		{ID: 1, Name: "Eddy"},
+		{ID: 2, Name: "Grace"},
+	}
+	mu sync.Mutex
+)
+
+func main() {
+
+	http.HandleFunc("/", homeHanlder)
+	http.HandleFunc("/users", usersHandler)
+
+	fmt.Println("server runnging on http://localhost:8088")
+	if err := http.ListenAndServe(":8088", nil); err != nil {
+		fmt.Println("server error:", err)
+	}
+}
+
+func homeHanlder(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte("OK"))
+}
+
+func usersHandler(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		handlerListUsers(w, r)
+	case http.MethodPost:
+		handleCreateUser(w, r)
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+
+}
+
+func handlerListUsers(w http.ResponseWriter, r *http.Request) {
+	mu.Lock()
+	defer mu.Unlock()
+
+	if err := writeJSON(w, http.StatusOK, users); err != nil {
+		http.Error(w, "failed to encode users", http.StatusInternalServerError)
+		return
+	}
+}
+
+func handleCreateUser(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+
+	var req CreateUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" {
+		http.Error(w, "name is required", http.StatusBadRequest)
+		return
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+
+	newUser := User{
+		ID:   len(users) + 1,
+		Name: req.Name,
+	}
+	users = append(users, newUser)
+
+	if err := writeJSON(w, http.StatusCreated, newUser); err != nil {
+		http.Error(w, "failed to encode user", http.StatusInternalServerError)
+		return
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, data any) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	return json.NewEncoder(w).Encode(data)
+}
+
